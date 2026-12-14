@@ -1,6 +1,13 @@
 # UltraTerm Terminal Protocol (UTP)
 
-UTP lets local agents inspect and control [UltraTerm](https://paretocybernetics.com/software/)
+[![Latest release](https://img.shields.io/github/v/release/michael-berardi/ultraterm-protocol?style=flat-square&label=release)](https://github.com/michael-berardi/ultraterm-protocol/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![Python stdlib](https://img.shields.io/badge/Python-stdlib_only-3776AB?style=flat-square&logo=python&logoColor=white)](#install)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-555?style=flat-square)](#install)
+
+**Same-user JSON Lines control for persistent terminal sessions over a private Unix socket.**
+
+UTP lets local agents inspect and control UltraTerm
 terminal sessions over a private Unix socket. The reference CLI uses only Python’s standard library.
 Session IDs bind destructive operations to a specific terminal; bounded reads
 and receipt lookup help agents reconcile failures without replaying work.
@@ -67,6 +74,8 @@ python3 utp open --harness HARNESS --profile PROFILE
 That command is a dry run; add `--confirm` only after approval. `UTP_HARNESS`
 can supply the harness instead.
 
+Useful? A star helps it reach others building terminal-native agent workflows. Rough edges → [open an issue](https://github.com/michael-berardi/ultraterm-protocol/issues).
+
 ## Updates
 
 On a terminal, `utp` says when a newer release exists. `utp update` installs it after
@@ -114,5 +123,7 @@ repository, so these tests do not verify its behavior.
 [MIT](LICENSE)
 
 ---
+
+**Works well with** [USAP](https://github.com/michael-berardi/ultraterm-subagent-protocol) (subagent delegation) · [UltraTerm Computer Use](https://github.com/michael-berardi/ultraterm-computer-use) (desktop automation) · [Steak Antigravity](https://github.com/michael-berardi/steak-antigravity) (Antigravity CLI plugin) · [All projects →](https://github.com/michael-berardi)
 
 Part of [Pareto Cybernetics](https://paretocybernetics.com/projects/ultraterm-protocol/): free, private, open-source tools for working with AI agents.
