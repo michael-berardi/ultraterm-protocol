@@ -1,129 +1,59 @@
-# UltraTerm Terminal Protocol (UTP)
+# UltraTerm Protocol
 
-[![Latest release](https://img.shields.io/github/v/release/michael-berardi/ultraterm-protocol?style=flat-square&label=release)](https://github.com/michael-berardi/ultraterm-protocol/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-[![Python stdlib](https://img.shields.io/badge/Python-stdlib_only-3776AB?style=flat-square&logo=python&logoColor=white)](#install)
-[![Dependencies](https://img.shields.io/badge/dependencies-0-555?style=flat-square)](#install)
+UltraTerm Protocol, or UTP, lets scripts and AI agents see and control the terminals open in the UltraTerm app.
 
-**Same-user JSON Lines control for persistent terminal sessions over a private Unix socket.**
+[Website](https://paretocybernetics.com/projects/ultraterm-protocol/) · [Guide](docs/usage.md) · [Specification](protocols/v2.md) · [Releases](https://github.com/michael-berardi/ultraterm-protocol/releases) · [Changelog](CHANGELOG.md)
 
-UTP lets local agents inspect and control UltraTerm
-terminal sessions over a private Unix socket. The reference CLI uses only Python’s standard library.
-Session IDs bind destructive operations to a specific terminal; bounded reads
-and receipt lookup help agents reconcile failures without replaying work.
+One agent can check what another terminal is doing, send it a message or hand work over to it. It works only on your computer and for your own user account.
 
-This repository contains the client and wire specifications, not the server.
-A running UltraTerm installation provides the server. The client requires
-Python 3 and a platform with Unix-domain sockets (tested with Python 3.15).
+This repository has the command-line client and the specification. You also need UltraTerm, which is a separate app.
 
 ## Install
 
-Download the single-file client; no package installation is needed:
+If UltraTerm is installed, you already have the client at `~/.ultraterm/bin/utp`.
+
+To download it yourself, you need Python 3.7 or newer on macOS or Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/michael-berardi/ultraterm-protocol/v2.9.0/clients/python/utp -o utp
-python3 - <<'PY'
-import hashlib
-from pathlib import Path
-
-expected = "10919f0b7c5849471b3fdff5294b1e17197495f37d2adb5fc470975c1f1e1360"
-actual = hashlib.sha256(Path("utp").read_bytes()).hexdigest()
-if actual != expected:
-    raise SystemExit(f"utp checksum mismatch: expected {expected}, got {actual}")
-PY
+echo "10919f0b7c5849471b3fdff5294b1e17197495f37d2adb5fc470975c1f1e1360  utp" | shasum -a 256 -c
 python3 utp --version
 ```
 
-The URL is pinned to release **2.9.0**; the SHA-256 check verifies the downloaded client before you run it.
-
-### From source
-
-```sh
-git clone https://github.com/michael-berardi/ultraterm-protocol.git
-python3 ultraterm-protocol/clients/python/utp --version
-```
-
-For a checkout, use that client path in place of `utp` below. UltraTerm also
-manages a client at `~/.ultraterm/bin/utp`; you can run that path directly.
+The second line checks that the download is intact. The client is one file and needs nothing else.
 
 ## First use
 
-With UltraTerm running, these commands only read session state:
+With UltraTerm open, list your terminals, then look at one by its number. These commands only read. If UltraTerm installed the client for you, write `~/.ultraterm/bin/utp` instead of `python3 utp`:
 
 ```sh
 python3 utp list
 python3 utp inspect --slot 2 --lines 80
-python3 utp diagnose
 ```
 
-Use the slot returned by `list`. Closing or replacing a session starts with a
-dry run; confirmation must bind to the session ID it printed:
+Closing a terminal takes two steps. The first command shows the terminal and its ID. Check them, then close it with the second:
 
 ```sh
 python3 utp close --slot 3
 python3 utp close --slot 3 --expected-id SESSION_ID --confirm
 ```
 
-`send`, native messages and reports are not dry runs. Use them only with
-explicit authority. Opening a terminal requires a harness choice:
+Commands, messages and reports are sent at once, without a second step, so let an agent use them only when you have said so. [All commands](docs/usage.md)
 
-```sh
-python3 utp open --harness HARNESS --profile PROFILE
-```
+## Good to know
 
-That command is a dry run; add `--confirm` only after approval. `UTP_HARNESS`
-can supply the harness instead.
+- Anyone who can use your account can control your terminals this way. Never make the connection available over a network.
+- If a command fails halfway, check what happened before you try again. The client never repeats a command by itself.
 
-Useful? A star helps it reach others building terminal-native agent workflows. Rough edges → [open an issue](https://github.com/michael-berardi/ultraterm-protocol/issues).
-
-## Updates
-
-On a terminal, `utp` says when a newer release exists. `utp update` installs it after
-verifying its SHA-256 checksum, and `utp update --check` only reports. Automatic
-installation is off until you turn it on. See [docs/updates.md](docs/updates.md).
+[Security](SECURITY.md)
 
 ## Privacy
 
-UTP has no telemetry. Commands talk only to UltraTerm's same-user Unix socket.
-On a terminal it makes one anonymous request a day for the public latest-release record,
-sending no version, identifier or usage data; it stays silent in CI, agents and scripts.
-Turn it off with `UTP_NO_UPDATE_CHECK=1` or `utp update --checks off`.
-It stores only update state in your cache folder; `utp update --auto off` deletes it.
-Details, including update downloads and rollback: [PRIVACY.md](PRIVACY.md).
-
-## Reference
-
-- [Commands, handoffs, reports and recovery](docs/usage.md)
-- [Privacy and local state](PRIVACY.md)
-- [Normative v2 specification](protocols/v2.md) and [frozen v1 contract](protocols/v1.md)
-- `utp --help` and `utp COMMAND --help` for client flags
-- [Changelog](CHANGELOG.md)
-
-The client never retries requests automatically. After a transport failure,
-a mutation may have happened: reconcile with read-only queries before taking
-further action. Receipt waits and dial catalog queries have longer deadlines
-than the default 10-second exchange.
-
-## Security
-
-UTP is command-capable and same-user only. The socket directory must be mode
-`0700`, and the socket mode `0600`. Never proxy it onto a network. Keep
-credentials, private terminal output and destination IDs out of issues and
-fixtures. See the [security policy](SECURITY.md) for private reporting.
-
-## Development
-
-No third-party runtime dependencies are required. Run the local checks in
-[CONTRIBUTING.md](CONTRIBUTING.md); tests use synthetic fixtures and disposable
-sockets rather than a running app. The server implementation is outside this
-repository, so these tests do not verify its behavior.
+- No telemetry. The client talks only to UltraTerm, but a message or report can go further through the agents and services you connected.
+- A client you downloaded yourself looks for a new version in a terminal, anonymously and at most once a day.
+- Turn it off with `UTP_NO_UPDATE_CHECK=1` or `utp update --checks off`.
+- It keeps a small update file, plus a log and one backup with automatic updates. `utp update --auto off` clears the history and log. Details: [PRIVACY.md](PRIVACY.md)
 
 ## License
 
-[MIT](LICENSE)
-
----
-
-**Works well with** [USAP](https://github.com/michael-berardi/ultraterm-subagent-protocol) (subagent delegation) · [UltraTerm Computer Use](https://github.com/michael-berardi/ultraterm-computer-use) (desktop automation) · [Steak Antigravity](https://github.com/michael-berardi/steak-antigravity) (Antigravity CLI plugin) · [All projects →](https://github.com/michael-berardi)
-
-Part of [Pareto Cybernetics](https://paretocybernetics.com/projects/ultraterm-protocol/): free, private, open-source tools for working with AI agents.
+[MIT](LICENSE). See [Updates](docs/updates.md) and [Contributing](CONTRIBUTING.md). UTP is part of [Pareto Cybernetics](https://paretocybernetics.com/projects/ultraterm-protocol/).

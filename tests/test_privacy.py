@@ -340,10 +340,9 @@ class PrivacyTests(unittest.TestCase):
     def test_readme_install_checksum_matches_shipped_client(self):
         digest = hashlib.sha256(CLIENT.read_bytes()).hexdigest()
         text = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn(f'expected = "{digest}"', text)
+        self.assertIn(f'echo "{digest}  utp" | shasum -a 256 -c', text)
         version = client_constants()["CLIENT_VERSION"]
         self.assertIn(f"/ultraterm-protocol/v{version}/clients/python/utp -o utp", text)
-        self.assertIn(f"pinned to release **{version}**", text)
 
     def test_readme_keeps_privacy_section_without_remote_badges(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
