@@ -4,7 +4,7 @@ UltraTerm Protocol, or UTP, lets scripts and AI agents see and control the termi
 
 [Website](https://paretocybernetics.com/projects/ultraterm-protocol/) · [Guide](docs/usage.md) · [Specification](protocols/v2.md) · [Releases](https://github.com/michael-berardi/ultraterm-protocol/releases) · [Changelog](CHANGELOG.md)
 
-One agent can check what another terminal is doing, send it a message or hand work over to it. It works only on your computer and for your own user account.
+With agents in several terminals, you end up carrying messages between them. With UTP, one agent can check what another terminal is doing, send it a message or hand work over to it. It works only on your computer and for your own user account.
 
 This repository has the command-line client and the specification. You also need UltraTerm, which is a separate app.
 
