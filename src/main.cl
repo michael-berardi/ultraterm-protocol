@@ -786,10 +786,7 @@ fn inline_dummy() {}
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(|s| s.as_str()) == Some("update") {
-        let is_rollback = args.iter().any(|a| a == "--rollback");
-        if !is_rollback {
-            update::remove_rollback(false);
-        }
+        update::remove_rollback(false);
         dispatch(&args);
         return;
     }

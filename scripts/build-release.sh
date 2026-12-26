@@ -12,7 +12,7 @@ PACKAGE=.
 OUT=dist/release
 die() { printf 'build-release: %s\n' "$*" >&2; exit 1; }
 
-[ -z "$(git status --porcelain)" ] || die "the working tree has changes; build from a clean checkout"
+[ -z "$(git status --porcelain --untracked-files=all)" ] || die "the working tree has changes; build from a clean checkout"
 [ "$(uname -s) $(uname -m)" = "Darwin arm64" ] || die "releases are built on a Mac with Apple silicon"
 [ "${ALLOW_UNSIGNED:-}" = 1 ] || [ -n "${NOTARYTOOL_PROFILE:-}" ] || die "set NOTARYTOOL_PROFILE to a notarytool keychain profile"
 CLACK="${CLACK_BIN:-$(command -v clack)}" || die "needs clack (or set CLACK_BIN)"

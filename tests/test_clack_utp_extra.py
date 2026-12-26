@@ -55,7 +55,7 @@ class ClackUtpRegressionTests(unittest.TestCase):
             blocker = Path(tmp) / "not-a-dir"
             blocker.write_text("x", encoding="utf-8")
             env = {"XDG_CACHE_HOME": str(blocker)}
-            for flag in (["--checks", "off"], ["--auto", "on"]):
+            for flag in (["--checks", "off"], ["--auto", "on"], ["--auto", "off"]):
                 r = run_utp(["update", *flag], env)
                 self.assertNotEqual(r.returncode, 0, f"expected failure for {flag}")
 

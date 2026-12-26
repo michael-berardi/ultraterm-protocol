@@ -794,6 +794,9 @@ fn wait_for_terminal_ready(slot: i64) -> Result<(), String> {
             Ok(v) => v,
             Err(f) => return Err(f.message),
         };
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
         if resp.get("ok").and_then(|v| v.as_bool()) == Some(true) {
             let trimmed = resp
                 .get("text")
@@ -969,6 +972,9 @@ pub fn cmd_handoff(
                 obj.insert("title".to_string(), json!(t));
             }
         }
+        if confirm {
+            crate::util::install_cancel_handlers();
+        }
         let resp = call(&Value::Object(obj));
         print_error(&resp);
         if !confirm {
@@ -996,7 +1002,6 @@ pub fn cmd_handoff(
             .unwrap_or("")
             .to_string();
 
-        crate::util::install_cancel_handlers();
         if let Err(err) = wait_for_terminal_ready(s_slot) {
             cleanup_opened_handoff(s_slot, &s_id);
             die(&err);
@@ -1066,6 +1071,9 @@ pub fn cmd_handoff(
             if !eid.is_empty() {
                 obj.insert("expectedId".to_string(), json!(eid));
             }
+        }
+        if confirm {
+            crate::util::install_cancel_handlers();
         }
         let resp = call(&Value::Object(obj));
         print_error(&resp);
