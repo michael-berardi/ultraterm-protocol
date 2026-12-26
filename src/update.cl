@@ -980,8 +980,9 @@ pub fn run_update(
             }
             let _ = std::fs::remove_file(&prev_link);
             prune_old_releases(&home, &old_dir, None);
-            state.skip = Some(CLIENT_VERSION.to_string());
-            if let Err(e) = save_update_state(&state) {
+            let mut fresh = load_update_state();
+            fresh.skip = Some(CLIENT_VERSION.to_string());
+            if let Err(e) = save_update_state(&fresh) {
                 eprintln!("utp update: restored previous client, but could not save skip state: {}", e);
                 return 1;
             }
