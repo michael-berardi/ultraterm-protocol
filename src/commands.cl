@@ -1117,6 +1117,9 @@ pub fn cmd_handoff(
             "expectedId": mgr_id,
         }));
         print_error(&reg);
+        if crate::util::cancel_requested() {
+            die("utp handoff: interrupted before packet submission");
+        }
         if let Err(err) = submit_handoff(s_slot, &s_id, &packet) {
             report_uncertain_submission(s_slot, &s_id);
             die(&err);

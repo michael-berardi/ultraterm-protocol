@@ -824,7 +824,7 @@ pub fn run_refresh_cache() -> i32 {
         return 0;
     }
     let _ = refresh_update_state(&mut state);
-    0
+    if state.error.is_some() { 1 } else { 0 }
 }
 
 pub fn run_auto_install() -> i32 {
@@ -914,9 +914,14 @@ pub fn print_update_notice_if_due() {
     {
         return;
     }
-    state.notified_version = Some(latest.clone());
-    state.notified_at = now;
-    let _ = save_update_state(&state);
+    if let Some(_guard) = acquire_lock() {
+        let mut fresh = load_update_state();
+        if fresh.checks && fresh.skip.as_deref() != Some(latest.as_str()) {
+            fresh.notified_version = Some(latest.clone());
+            fresh.notified_at = now;
+            let _ = save_update_state(&fresh);
+        }
+    }
 
     let is_self_managed = manager.is_none();
     let cmd = match manager {
@@ -955,6 +960,10 @@ pub fn run_update(
     let mut state = load_update_state();
 
     if rollback {
+        let Some(_guard) = acquire_lock() else {
+            eprintln!("utp update: another update operation is running; try again");
+            return 1;
+        };
         if let Some(home) = installer_home_for(&target) {
             let prev_link = home.join("previous");
             let Ok(old_dir) = std::fs::read_link(&prev_link) else {
@@ -988,8 +997,9 @@ pub fn run_update(
             eprintln!("utp update: rollback failed: {}", e);
             return 1;
         }
-        state.skip = Some(CLIENT_VERSION.to_string());
-        if let Err(e) = save_update_state(&state) {
+        let mut fresh = load_update_state();
+        fresh.skip = Some(CLIENT_VERSION.to_string());
+        if let Err(e) = save_update_state(&fresh) {
             eprintln!("utp update: restored previous client, but could not save skip state: {}", e);
             return 1;
         }
@@ -1043,6 +1053,7 @@ pub fn run_update(
                 eprintln!("utp update: another update operation is running; try again");
                 return 1;
             };
+            let fresh_off = load_update_state();
             for p in [update_state_path(), update_log_path()] {
                 if std::fs::symlink_metadata(&p).is_ok() {
                     if let Err(e) = std::fs::remove_file(&p) {
@@ -1051,7 +1062,7 @@ pub fn run_update(
                     }
                 }
             }
-            if !state.checks {
+            if !fresh_off.checks {
                 let mut kept = UpdateState::default_state();
                 kept.checks = false;
                 kept.auto_asked = true;
@@ -1127,8 +1138,13 @@ pub fn run_update(
         }
     };
     if skip {
-        state.skip = Some(latest.clone());
-        if let Err(e) = save_update_state(&state) {
+        let Some(_guard) = acquire_lock() else {
+            eprintln!("utp update: another update operation is running; try again");
+            return 1;
+        };
+        let mut fresh = load_update_state();
+        fresh.skip = Some(latest.clone());
+        if let Err(e) = save_update_state(&fresh) {
             eprintln!("utp update: failed to save skip preference: {}", e);
             return 1;
         }
