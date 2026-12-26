@@ -57,14 +57,19 @@ own=$(uname -m)
 case "$own" in x86_64) other=aarch64 ;; *) other=x86_64 ;; esac
 # Under Linack the other CPU's program starts afterwards, so no emulator is needed here.
 qemu=; [ "$RUNNER" = linack ] || qemu="qemu-$other"
-apk add -q --no-cache gcc make musl-dev linux-headers bash zig $qemu
+echo "[linux] installing packages..."
+apk add -q --no-cache gcc make musl-dev linux-headers bash zig curl $qemu
+echo "[linux] building clack compiler..."
 cp -r /work/clack /work/src /root/
 make -s -C /root/clack install PREFIX=/usr/local >/tmp/clack.log 2>&1 || { tail -20 /tmp/clack.log; exit 1; }
 mkdir /opt/zig-cc; install -m 755 /work/cc /opt/zig-cc/cc
 export PATH="/opt/zig-cc:$PATH" CC=/opt/zig-cc/cc
 cd /root/src
+echo "[linux] running clack test..."
 ZIG_CPU=$own clack test "$PACKAGE"
+echo "[linux] building static binaries..."
 for cpu in aarch64 x86_64; do
+  echo "[linux] compiling $cpu..."
   ZIG_CPU=$cpu clack build --release --strip --target "$cpu-unknown-linux-gnu" -o "/out/$cpu" "$PACKAGE"
   if [ "$cpu" = "$own" ]; then "/out/$cpu" --version; "/out/$cpu" version
   elif [ "$RUNNER" = docker ]; then "qemu-$cpu" "/out/$cpu" --version; "qemu-$cpu" "/out/$cpu" version; fi

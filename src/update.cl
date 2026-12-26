@@ -1200,7 +1200,8 @@ pub fn run_update(
         "installed utp {}; undo with: utp update --rollback",
         latest
     );
-    if interactive && !state.auto && !state.auto_asked {
+    let pre_prompt = load_update_state();
+    if interactive && !pre_prompt.auto && !pre_prompt.auto_asked {
         let want_auto = ask_yes_no("Install future updates automatically? [y/N] ", false);
         let mut fresh = load_update_state();
         fresh.auto = want_auto;
