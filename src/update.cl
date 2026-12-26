@@ -1124,6 +1124,10 @@ pub fn run_update(
     {
         String::new()
     } else {
+        let Some(_guard) = acquire_lock() else {
+            eprintln!("utp update: another update operation is running; try again");
+            return 1;
+        };
         refresh_update_state(&mut state)
     };
 
@@ -1197,9 +1201,11 @@ pub fn run_update(
         latest
     );
     if interactive && !state.auto && !state.auto_asked {
-        state.auto = ask_yes_no("Install future updates automatically? [y/N] ", false);
-        state.auto_asked = true;
-        if let Err(e) = save_update_state(&state) {
+        let want_auto = ask_yes_no("Install future updates automatically? [y/N] ", false);
+        let mut fresh = load_update_state();
+        fresh.auto = want_auto;
+        fresh.auto_asked = true;
+        if let Err(e) = save_update_state(&fresh) {
             eprintln!("utp update: installed {}, but failed to save auto-update preference: {}", latest, e);
             return 1;
         }
