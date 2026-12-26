@@ -1,18 +1,24 @@
 # UltraTerm Protocol
 
-UltraTerm Protocol, or UTP, lets scripts and AI agents see and control the terminals open in the UltraTerm app.
+Stop carrying messages between AI agents. Let them read each other’s terminals, exchange messages and hand off work inside UltraTerm.
+
+**The client is a single Python file that talks to UltraTerm over a local socket, with no network listener.**
 
 [Website](https://paretocybernetics.com/projects/ultraterm-protocol/) · [Guide](docs/usage.md) · [Specification](protocols/v2.md) · [Releases](https://github.com/michael-berardi/ultraterm-protocol/releases) · [Changelog](CHANGELOG.md)
 
-With agents in several terminals, you end up carrying messages between them. With UTP, one agent can check what another terminal is doing, send it a message or hand work over to it. It works only on your computer and for your own user account.
+## Why UTP
 
-This repository has the command-line client and the specification. You also need UltraTerm, which is a separate app.
+- **See the other terminal.** One agent reads what another is doing without you copying it across.
+- **Messages with receipts.** Check whether a message was recorded, read or acknowledged by the receiving model.
+- **Handoffs that hit the right target.** Work is pinned to one session ID, so a changed terminal is refused.
+- **Careful with destructive steps.** Opening and closing terminals is a dry run until you confirm.
+- **No silent repeats.** The client never retries a command by itself.
 
 ## Install
 
-If UltraTerm is installed, you already have the client at `~/.ultraterm/bin/utp`.
+You need UltraTerm, a separate app. It already places the client at `~/.ultraterm/bin/utp`.
 
-To download it yourself, you need Python 3.7 or newer on macOS or Linux:
+To download the client yourself, with Python 3.7 or newer on macOS or Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/michael-berardi/ultraterm-protocol/v2.9.0/clients/python/utp -o utp
@@ -20,39 +26,46 @@ echo "10919f0b7c5849471b3fdff5294b1e17197495f37d2adb5fc470975c1f1e1360  utp" | s
 python3 utp --version
 ```
 
-The second line checks that the download is intact. The client is one file and needs nothing else.
+The second line checks that the download is intact.
 
 ## First use
 
-With UltraTerm open, list your terminals, then look at one by its number. These commands only read. If UltraTerm installed the client for you, write `~/.ultraterm/bin/utp` instead of `python3 utp`:
+With UltraTerm open, list your terminals, then look at one by its number. These commands only read:
 
 ```sh
 python3 utp list
 python3 utp inspect --slot 2 --lines 80
 ```
 
-Closing a terminal takes two steps. The first command shows the terminal and its ID. Check them, then close it with the second:
+You get the attached terminals, then the recent output of terminal 2. If UltraTerm installed the client, write `~/.ultraterm/bin/utp` instead of `python3 utp`.
+
+Closing takes two steps. The first shows the terminal and its ID; the second closes it:
 
 ```sh
 python3 utp close --slot 3
 python3 utp close --slot 3 --expected-id SESSION_ID --confirm
 ```
 
-Commands, messages and reports are sent at once, without a second step, so let an agent use them only when you have said so. [All commands](docs/usage.md)
+## What you can do
 
-## Good to know
+- Send input to a terminal, or a message to the agent in it.
+- Start a new worker terminal with a private handoff packet, and have it report back when done.
+- Send yourself a report, file or image through a delivery script you supply.
+- Build your own client from the [specification](protocols/v2.md). See every command in the [guide](docs/usage.md).
 
-- Anyone who can use your account can control your terminals this way. Never make the connection available over a network.
-- If a command fails halfway, check what happened before you try again. The client never repeats a command by itself.
+## Limits
 
-[Security](SECURITY.md)
+- UTP needs the UltraTerm app. It does not control other terminal apps.
+- Anyone who can use your account can control your terminals. Never forward the socket over a network.
+- Commands, messages and reports are sent at once. Let an agent send them only when you have said so.
+- If a change fails halfway, check what happened before trying again. See [Security](SECURITY.md).
 
 ## Privacy
 
-- No telemetry. The client talks only to UltraTerm, but a message or report can go further through the agents and services you connected.
-- A client you downloaded yourself looks for a new version in a terminal, anonymously and at most once a day.
-- Turn it off with `UTP_NO_UPDATE_CHECK=1` or `utp update --checks off`.
-- It keeps a small update file, plus a log and one backup with automatic updates. `utp update --auto off` clears the history and log. Details: [PRIVACY.md](PRIVACY.md)
+- No telemetry. The client talks to UltraTerm; agents and report scripts you connect can send content further.
+- A self-downloaded client checks for a new version in a terminal, anonymously, at most once a day.
+- `UTP_NO_UPDATE_CHECK=1` or `utp update --checks off` turns that off.
+- Local files and how to delete them: [PRIVACY.md](PRIVACY.md)
 
 ## License
 
