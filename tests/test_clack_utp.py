@@ -245,7 +245,7 @@ class ClackUtpTests(unittest.TestCase):
                         "ok": True,
                         "catalog": {
                             "revision": 7,
-                            "dials": [{"id": "d1", "name": "Dial 1", "enabled": False, "order": 1, "kind": "builtin"}],
+                            "dials": [{"id": "d1", "name": "Dial 1", "enabled": False, "order": 1, "kind": "builtin"}, {"id": "d2", "name": "Dial 2", "enabled": True, "order": 2, "kind": "local-counter"}],
                         },
                     }
                 return {"ok": False, "error": "revision conflict detected"}
@@ -267,7 +267,8 @@ class ClackUtpTests(unittest.TestCase):
 
             dl = run_utp(["dials", "list"], env)
             self.assertEqual(dl.returncode, 0)
-            self.assertEqual(dl.stdout.strip(), "d1\tdisabled\tbuiltin\t1\tDial 1")
+            self.assertEqual(dl.stdout.strip().splitlines()[0], "d1\tdisabled\tbuiltin\t1\tDial 1")
+            self.assertEqual(dl.stdout.strip().splitlines()[1], "d2\tenabled\tlocal-counter\t2\tDial 2")
 
             dr = run_utp(["dials", "enable", "d1", "--confirm"], env)
             self.assertNotEqual(dr.returncode, 0)

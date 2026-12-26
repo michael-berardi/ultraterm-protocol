@@ -638,7 +638,7 @@ fn parse_dial_catalog(resp: &Value, command: &str) -> (u64, Vec<Value>) {
             || !is_printable_line(name, 100)
             || !obj.get("enabled").and_then(|v| v.as_bool()).is_some()
             || !obj.get("order").and_then(|v| v.as_i64()).is_some()
-            || (kind != "builtin" && kind != "http")
+            || (kind != "builtin" && kind != "http" && kind != "local-counter")
         {
             die(&format!("utp {}: malformed dial in catalog reply", command));
         }
