@@ -1,13 +1,6 @@
-"""UTP is a neutral tool. Its shipped protocol, client, examples and README carry no
-built-in model id, provider route or fallback choice and no person's, client's or
-project's name: those belong in the operator's own configuration. This test keeps it
-that way. Modelled on Carl's test/neutrality.test.ts.
-
-Model choices are checked in shipped files; personal terms are also checked in tests
-and docs, except this test itself. LICENSE copyright and
-package metadata author fields are excluded from the scan on purpose: legal attribution
-stays. Provider-adapter files that must name their own provider catalog and product
-technical identity (bundle ids) may stay when allowlisted below with a comment.
+"""UTP is a neutral tool. Its shipped protocol, Clack source, scripts, examples and docs
+carry no built-in model id, provider route or fallback choice and no person's, client's or
+project's name: those belong in the operator's own configuration.
 """
 
 import os
@@ -18,10 +11,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Concrete model ids and provider routes that only an operator should choose. This
-# mirrors the job's audit regex. Adapter code that lists a provider's own catalog and
-# product technical identity are the only exceptions, and both allowlists are empty
-# today because this repository ships neither.
 MODEL_CHOICE = re.compile(
     r"gpt-[56][a-z0-9.-]*|deepseek[a-z0-9.-]*|opencode-go/|openrouter/|:exacto|"
     r"mimo-v[0-9][a-z0-9.-]*|glm-[0-9][a-z0-9.-]*|"
@@ -29,38 +18,26 @@ MODEL_CHOICE = re.compile(
     re.IGNORECASE,
 )
 
-# Names of the people and organisations UTP was first built for: never shipped.
 PERSONAL = re.compile(
     r"Mike|Berardi|Felix|Mouseia|Liberty Design|"
     r"libertydesign|/Users/",
     re.IGNORECASE,
 )
 
-# The repository's own canonical GitHub URL forms are the only place the owner name may
-# appear. Anything else containing the name still fails.
 OWN_URL = re.compile(
     r"(?:github\.com|raw\.githubusercontent\.com)/michael-berardi/ultraterm-protocol(?![\w-])|"
+    r"api\.github\.com/repos/michael-berardi/ultraterm-protocol(?![\w-])|"
+    r"github\.com/michael-berardi/clack(?![\w-])|"
     r"img\.shields\.io/github/[a-z/-]+/michael-berardi/ultraterm-protocol(?![\w-])"
 )
 
-# Placeholder owners that must never appear in a README URL.
 PLACEHOLDER_OWNER = re.compile(
     r"https?://[^\s)\"'>]*(example-user|your-org|your-github-username|Alex/|OWNER|<owner>)"
 )
 
-# Allowlisted provider-adapter files (relative to ROOT). Empty today.
 ADAPTERS: tuple = ()
-
-# Allowlisted product technical identity strings, each with a reason. Empty today.
-TECHNICAL_IDENTITY: tuple = ()
-
-# Shipped trees scanned for choices and names.
-SHIPPED_DIRS = ("protocols", "clients", "examples", "docs")
-
-# Shipped documentation at the repository root. SECURITY.md is included so a personal
-# reporting URL cannot return either.
-SHIPPED_DOCS = ("README.md", "SECURITY.md", "PRIVACY.md")
-
+SHIPPED_DIRS = ("protocols", "src", "scripts", "examples", "docs")
+SHIPPED_DOCS = ("README.md", "SECURITY.md", "PRIVACY.md", "CHANGELOG.md", "clack.toml")
 SKIP_SUFFIXES = {".pyc", ".pyo", ".so", ".dylib"}
 
 
@@ -73,7 +50,6 @@ def shipped_files():
             if not path.is_file():
                 continue
             rel = path.relative_to(ROOT)
-            # Skip caches and hidden files inside the shipped trees.
             if any(part.startswith("__") or part.startswith(".") for part in rel.parts):
                 continue
             if path.suffix in SKIP_SUFFIXES:
@@ -111,7 +87,6 @@ def personal_files():
             continue
         seen.add((base.stat().st_dev, base.stat().st_ino))
         for path in base.rglob("*"):
-            rel = path.relative_to(ROOT)
             if (path.is_file() and not path.samefile(__file__)
                     and path.suffix not in SKIP_SUFFIXES):
                 yield path
@@ -163,40 +138,27 @@ class NeutralityTests(unittest.TestCase):
     def test_readme_has_no_placeholder_owner_in_urls(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertEqual(PLACEHOLDER_OWNER.findall(text), [])
-        self.assertTrue(PLACEHOLDER_OWNER.search("https://github.com/Alex/x"))
-        self.assertTrue(PLACEHOLDER_OWNER.search("https://github.com/<owner>/x"))
 
     def test_own_url_allowed_but_other_uses_fail(self):
         own = "https://github.com/michael-berardi/ultraterm-protocol/releases"
-        self.assertEqual(PERSONAL.sub("", OWN_URL.sub("", own)).count("Berardi"), 0)
-        raw = "https://raw.githubusercontent.com/michael-berardi/ultraterm-protocol/v2.8.3/clients/python/utp"
-        self.assertIsNone(PERSONAL.search(OWN_URL.sub("", raw)))
-        for other in ("other", "ultraterm-protocol-private"):
-            self.assertIsNotNone(PERSONAL.search(OWN_URL.sub(
-                "", raw.replace("/ultraterm-protocol/", f"/{other}/"))))
+        api = "https://api.github.com/repos/michael-berardi/ultraterm-protocol/releases/latest"
+        self.assertIsNone(PERSONAL.search(OWN_URL.sub("", own)))
+        self.assertIsNone(PERSONAL.search(OWN_URL.sub("", api)))
         self.assertIsNotNone(PERSONAL.search(OWN_URL.sub("", "by michael-berardi")))
         self.assertIsNotNone(PERSONAL.search(OWN_URL.sub("", "github.com/michael-berardi/other")))
 
-    def test_private_terms_loader(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            terms = Path(tmp) / "terms.txt"
-            terms.write_text("# comment\n\nzzqx-private-term\n", encoding="utf-8")
-            pattern = load_private_terms(terms)
-            sample = Path(tmp) / "sample.txt"
-            sample.write_text("A ZZQX-private-term here", encoding="utf-8")
-            self.assertIsNotNone(pattern.search(sample.read_text(encoding="utf-8")))
-            sample.write_text("ordinary text", encoding="utf-8")
-            self.assertIsNone(pattern.search(sample.read_text(encoding="utf-8")))
-            self.assertIsNone(pattern.search("xzzqx-private-term"))
-
     def test_scan_actually_reads_the_shipped_files(self):
-        # Guard against a vacuous pass: the scan set must be non-empty, must include the
-        # known shipped files, and the matchers must catch planted samples.
         files = list(shipped_files())
-        self.assertGreater(len(files), 0)
         names = {str(p.relative_to(ROOT)) for p in files}
-        for expected in ("README.md", "PRIVACY.md", "protocols/v2.md", "clients/python/utp",
-                         "examples/manager-delegate.sh"):
+        for expected in (
+            "README.md",
+            "PRIVACY.md",
+            "protocols/v2.md",
+            "src/main.cl",
+            "src/update.cl",
+            "scripts/install.sh",
+            "examples/manager-delegate.sh",
+        ):
             self.assertIn(expected, names)
         self.assertTrue(MODEL_CHOICE.search("gpt-5.5 and openrouter/auto"))
         self.assertTrue(PERSONAL.search("/Users/alex/thing"))

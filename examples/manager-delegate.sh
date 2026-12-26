@@ -2,6 +2,7 @@
 set -eu
 
 MANAGER_SLOT=${MANAGER_SLOT:-1}
+UTP_BIN=${UTP_BIN:-utp}
 WORKER_SLOT=${WORKER_SLOT:-2}
 # No built-in profile choice: the operator names the worker's UltraTerm Profile.
 : "${PROFILE:?Set PROFILE to the worker UltraTerm Profile id}"
@@ -19,7 +20,7 @@ chmod 600 "$PACKET"
 # handoff waits for the receiver, then registers that exact worker session ID
 # against the manager session ID it read from `utp list`; registrations and
 # completions are never typed into a PTY.
-utp handoff \
+"$UTP_BIN" handoff \
   --slot "$WORKER_SLOT" \
   --profile "$PROFILE" \
   --packet "$PACKET" \

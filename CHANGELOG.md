@@ -2,6 +2,14 @@
 
 All notable changes are documented here. This project follows Keep a Changelog and Semantic Versioning.
 
+## 3.0.0 — 2026-12-26
+
+- **Rebuilt in Clack**: replaced the Python reference client (`clients/python/utp`) with a native Clack binary (520 KiB on macOS arm64, linking only `libSystem.B.dylib`; no language runtime). Cold `utp --version` dropped from 76.5 ms to 2.9 ms (26× faster) and live `utp list` dropped from 59.3 ms to 3.3 ms (18× faster) against stock `v2.9.0` (15-run median, Apple silicon).
+- **Release files**: a signed and notarized macOS executable, SHA-256 checksums, and shell installer script; added `scripts/install.sh`, `scripts/build-release.sh`, and `scripts/build-linux.sh` producing SHA-256-verified macOS arm64 and static Linux arm64/x86_64 binaries with atomic symlink swaps and rollback.
+- **Binary update contract v1**: `utp update` downloads the platform release archive and `SHA256SUMS`, verifies SHA-256 (and macOS code signature + Gatekeeper approval), swaps atomically keeping rollback for one run (or 7 days), supports `--check`, `--skip`, `--auto on|off|status`, `--checks on|off|status`, and `--rollback`, and handles both `$UTP_HOME/<version>/utp` installer layouts and single-file installs.
+- **Removed legacy Python client**: deleted `clients/python/` and updated docs, examples, and tests for the native Clack binary. Added `utp version` (prints bare version string).
+- **Protocol v2 CLI coverage**: verified by `tests/test_clack_utp.py`, with no wire-protocol changes; the profile-creation request keeps the flat fields of v2.9.0. `utp` uses `curl` at runtime for HTTPS update checks and downloads (`--proto =https --tlsv1.2`).
+
 ## [2.9.0] - 2026-11-26
 
 ### Added

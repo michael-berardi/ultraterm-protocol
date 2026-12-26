@@ -1,0 +1,5 @@
+[package]
+name = "utp"
+version = "3.0.0"
+entry = "src/main.cl"
+crate_type = "bin"

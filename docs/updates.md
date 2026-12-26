@@ -2,8 +2,20 @@
 
 <!-- update-contract: v1 -->
 
-The reference client says when a newer release exists and updates itself in one step.
+`utp` says when a newer release exists and updates itself in one step.
 Updating never changes the wire protocol, and `utp update` never uses the UltraTerm socket.
+
+## Install
+
+```sh
+curl -fsSL https://github.com/michael-berardi/ultraterm-protocol/releases/latest/download/install.sh | sh
+```
+
+The installer checks the archive's SHA-256, and on macOS its Developer ID signature, before it
+installs anything. A release ships a signed and notarized macOS executable, SHA-256 checksums
+and this shell installer script. It puts the release under `~/.local/share/utp` (`UTP_HOME`), swaps it in
+atomically (keeping the replaced release as `previous`) and links `~/.local/bin/utp`. To build from source, run `clack build --release .`
+in a clone.
 
 ## Commands
 
@@ -15,6 +27,8 @@ Updating never changes the wire protocol, and `utp update` never uses the UltraT
 | `utp update --auto on\|off\|status` | Automatic installation, off by default. `off` also deletes the update state and log; only a `--checks off` choice is kept. |
 | `utp update --checks on\|off\|status` | The daily check, on by default. |
 | `utp update --rollback` | Restores the client replaced by the last update and skips the version it removed. |
+| `utp version` | Prints the bare version, for example `3.0.0`. |
+| `utp --version` | Prints `utp 3.0.0`. |
 
 After an interactive install, if automatic installation is off, `utp update` asks once:
 `Install future updates automatically? [y/N]`. The answer is remembered.
@@ -24,7 +38,7 @@ After an interactive install, if automatic installation is off, `utp update` ask
 After a command succeeds on a terminal, at most once a day per version, stderr shows:
 
 ```text
-utp 2.10.0 available (you have 2.9.0) · run: utp update
+utp 3.1.0 available (you have 3.0.0) · run: utp update
 turn on automatic updates: utp update --auto on · skip: utp update --skip
 ```
 
@@ -39,46 +53,43 @@ the notice returns.
 
 ## The check
 
-One anonymous GET of the repository's public GitHub latest-release record, with the fixed
-User-Agent `utp-update-check`, runs in the background beside your command (4 s timeout). It
-sends no version, identifier or machine data. Only stable `x.y.z` releases newer than yours
-count; drafts, prereleases and unparseable tags are ignored. The result, or the failure
-cause, is kept in one `0600` file: `~/Library/Caches/utp/update.json` on macOS,
-`$XDG_CACHE_HOME/utp/update.json` (default `~/.cache/utp`) elsewhere. See
-[PRIVACY.md](../PRIVACY.md).
+The check never blocks your command: when the cached result is stale, a detached background
+process refreshes it, and the foreground command reads cached state only. The refresh is one anonymous GET of `https://api.github.com/repos/michael-berardi/ultraterm-protocol/releases/latest`, with the fixed User-Agent `utp-update-check` (4 s timeout). It sends no version, identifier or machine data. Only stable
+`x.y.z` releases newer than yours count; drafts, prereleases and unparseable tags are ignored.
+The result, or the failure cause, is kept in one `0600` file:
+`$XDG_CACHE_HOME/utp/update.json` if `XDG_CACHE_HOME` is set, else
+`~/Library/Caches/utp/update.json` on macOS, else `~/.cache/utp/update.json`.
+
+Commands themselves talk only to the local Unix socket. Update checks use the GitHub API, and
+downloads use the release download URL, whose path includes the requested version and platform. See [PRIVACY.md](../PRIVACY.md).
 
 ## Install safety
 
-`utp update` downloads `clients/python/utp` and `clients/python/SHA256SUMS` from the release
-tag, for example
-`https://raw.githubusercontent.com/michael-berardi/ultraterm-protocol/v2.9.0/clients/python/utp`.
-It checks the SHA-256 and the version inside the file, and only then swaps the file
-atomically. The replaced file is kept as `<client>.previous` for `--rollback` and deleted
-after the new client's first successful run, or after seven days. The download directory is
-removed on success and on failure. The automatic-install log (`update.log` beside the state
-file) stays under 256 KB.
+`utp update` downloads `utp-<version>-<platform>.tar.gz` and `SHA256SUMS` from the release tag,
+using `curl` (`--proto =https --tlsv1.2`).
+It verifies the archive's SHA-256, and on macOS the Developer ID signature, and only then swaps
+the client atomically. The replaced client is kept for `--rollback`
+(the `previous` release in an installer layout, else `utp.previous` beside the client) and deleted after
+the new client's first successful run, or after seven days at most. Expiry is applied when `utp` is invoked. The temporary
+download directory is removed on success and on failure. The automatic-install log
+(`update.log` beside the state file) stays at or under 256 KB.
 
 | Install | `utp update` |
 |---|---|
-| Downloaded single file | Verified in-place update, as above. |
-| Git checkout (`clients/python/utp` in a clone) | Runs `git -C <clone> pull --ff-only`; tracked files are never rewritten. |
-| UltraTerm's copy (`~/.ultraterm/bin/utp`) | Updates with UltraTerm: no notice, and `utp update` says so. |
-
-UTP is not published to Homebrew, npm, PyPI or crates.io.
+| Release installer or downloaded binary | Verified in-place update, as above. |
+| Git checkout (built from source) | Does not overwrite the build; update the checkout and rebuild. |
+| Homebrew | Leaves the files to Homebrew and uses `brew upgrade`. |
+| UltraTerm's copy (`~/.ultraterm/bin/utp`) | No notice; `utp update` tells you to update UltraTerm. |
 
 ## Uninstall
 
-Run `utp update --auto off`, which deletes the update state and log, then delete the client
-file (and `utp.previous`, if present).
+Run `utp update --auto off`, which deletes the update state and log, then remove the client:
+
+```sh
+rm -rf ~/.local/share/utp ~/.local/bin/utp
+```
 
 ## Releasing
 
-Each client release regenerates the committed checksum before tagging, so the tag carries
-both files:
-
-```sh
-shasum -a 256 clients/python/utp > clients/python/SHA256SUMS
-git commit -am "Release X.Y.Z" && git tag vX.Y.Z
-```
-
-`tests/test_updates.py` fails while the checksum is stale.
+`scripts/build-release.sh` builds the archives (with the signed and notarized macOS executable), `install.sh` and `SHA256SUMS` into
+`dist/release`. Publish that whole folder with the `v<version>` release.

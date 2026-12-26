@@ -10,8 +10,9 @@ The normative contract is [`protocols/v2.md`](../protocols/v2.md). [`protocols/v
 
 | Client command | Behavior |
 |---|---|
+| `utp version` / `utp --version` | Print `3.0.0` / `utp 3.0.0`. |
 | `utp diagnose` | Read-only JSON diagnostics: release/wire versions, connection counts and bounded aggregate health counters; no terminal contents or private paths. |
-| `utp update [--check\|--skip\|--auto on\|off\|status\|--checks on\|off\|status\|--rollback]` | Local client update: checksum-verified replacement with one rollback; never uses the socket. See [Updates](updates.md). |
+| `utp update [--check\|--skip\|--auto on\|off\|status\|--checks on\|off\|status\|--rollback]` | Local client update: verified replacement (SHA-256, plus Developer ID signature on macOS) with one rollback; never uses the socket. See [Updates](updates.md). |
 | `utp list` | Read-only attached slot/session inventory. |
 | `utp inspect --slot N` | Read-only bounded PTY history as plain terminal text; `--no-uc` is a deprecated no-op. |
 | `utp send --slot N TEXT` | Explicit low-level PTY input. |
@@ -186,7 +187,7 @@ The CLI bounds a reply to 1 MiB and normally uses a 10-second exchange deadline.
 Receipt waits use the requested wait plus 3 seconds; dial catalog reads use 50 seconds. It reports
 missing/refused sockets, an overlong socket path (`SocketPathTooLongError`, with its byte length),
 timeout, disconnect, truncated lines, invalid JSON, and invalid
-reply envelopes without Python tracebacks. `inspect` prints plain text without
+reply envelopes with a named error. `inspect` prints plain text without
 requiring any external codec.
 
 The client never automatically retries a request. Before any request bytes are sent,
