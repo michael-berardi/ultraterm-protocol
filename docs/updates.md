@@ -27,8 +27,8 @@ in a clone.
 | `utp update --auto on\|off\|status` | Automatic installation, off by default. `off` also deletes the update state and log; only a `--checks off` choice is kept. |
 | `utp update --checks on\|off\|status` | The daily check, on by default. |
 | `utp update --rollback` | Restores the client replaced by the last update and skips the version it removed. |
-| `utp version` | Prints the bare version, for example `3.0.1`. |
-| `utp --version` | Prints `utp 3.0.1`. |
+| `utp version` | Prints the bare version, for example `3.0.2`. |
+| `utp --version` | Prints `utp 3.0.2`. |
 
 After an interactive install, if automatic installation is off, `utp update` asks once:
 `Install future updates automatically? [y/N]`. The answer is remembered.
@@ -38,7 +38,7 @@ After an interactive install, if automatic installation is off, `utp update` ask
 After a command succeeds on a terminal, at most once a day per version, stderr shows:
 
 ```text
-utp 3.1.0 available (you have 3.0.1) · run: utp update
+utp 3.1.0 available (you have 3.0.2) · run: utp update
 turn on automatic updates: utp update --auto on · skip: utp update --skip
 ```
 
