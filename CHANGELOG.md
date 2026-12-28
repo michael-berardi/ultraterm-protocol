@@ -2,6 +2,10 @@
 
 All notable changes are documented here. This project follows Keep a Changelog and Semantic Versioning.
 
+## 3.0.1 — 2026-12-28
+
+- **Rebuilt with Clack 0.10.7**: recompiled native macOS arm64 and static Linux musl (arm64 and x86_64) release binaries with Clack 0.10.7, with no wire-protocol or CLI flag changes.
+
 ## 3.0.0 — 2026-12-26
 
 - **Rebuilt in Clack**: replaced the Python reference client (`clients/python/utp`) with a native Clack binary (520 KiB on macOS arm64, linking only `libSystem.B.dylib`; no language runtime). Cold `utp --version` dropped from 76.5 ms to 2.9 ms (26× faster) and live `utp list` dropped from 59.3 ms to 3.3 ms (18× faster) against stock `v2.9.0` (15-run median, Apple silicon).
