@@ -2,6 +2,10 @@
 
 All notable changes are documented here. This project follows Keep a Changelog and Semantic Versioning.
 
+## 3.0.3 — 2026-12-29
+
+- **Rebuilt with Clack 0.10.11**: recompiled native macOS arm64 and static Linux musl (arm64 and x86_64) release binaries, with no wire-protocol or CLI flag changes.
+
 ## 3.0.2 — 2026-12-28
 
 - **Rebuilt with Clack 0.10.10**: recompiled native macOS arm64 and static Linux musl (arm64 and x86_64) release binaries, with no wire-protocol or CLI flag changes.
