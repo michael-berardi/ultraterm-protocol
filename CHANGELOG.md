@@ -2,6 +2,13 @@
 
 All notable changes are documented here. This project follows Keep a Changelog and Semantic Versioning.
 
+## 3.0.4 — 2026-12-29
+
+- **Prevent message misrouting across slot closes/renumbering**:
+  - `utp message` now supports immutable recipient addressing via `--to-id <UUID>` (and accepts a UUID directly in `--to <UUID>`). Volatile slot-number addressing (`--to N`) without `--expected-id <UUID>` is now refused fail-closed for agent messages (`--notice-only` banners remain unaffected).
+  - Live tmux pane identity (`#{session_name}` + `#{@ultraterm-session-id}`) now always wins over a stale explicit `--from N` when running inside a terminal pane, automatically attaches `fromId` from `@ultraterm-session-id`, honors `$TMUX_BIN` / `$ULTRATERM_TMUX_SOCKET`, and supports slots 1–32 (fixing the 1–8 cap and stale `--from` regression).
+  - Added `--from-id ID` to `utp message` (refused if it disagrees with the calling pane's live `@ultraterm-session-id`).
+
 ## 3.0.3 — 2026-12-29
 
 - **Rebuilt with Clack 0.10.11**: recompiled native macOS arm64 and static Linux musl (arm64 and x86_64) release binaries, with no wire-protocol or CLI flag changes.

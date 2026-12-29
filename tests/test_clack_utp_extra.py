@@ -1,4 +1,4 @@
-"""Additional pre-release regression tests for Clack UTP v3.0.3."""
+"""Additional pre-release regression tests for Clack UTP v3.0.4."""
 
 import hashlib
 import json
@@ -63,12 +63,12 @@ class ClackUtpRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="utp-inst-") as tmp:
             t = Path(tmp)
             home = t / "utp-home"
-            v30 = home / "3.0.3"
+            v30 = home / "3.0.4"
             v30.mkdir(parents=True)
             bin30 = v30 / "utp"
             shutil.copy2(BIN, bin30)
             os.chmod(bin30, 0o755)
-            (v30 / ".utp-installed").write_text("installed by test\nversion=3.0.3\n", encoding="utf-8")
+            (v30 / ".utp-installed").write_text("installed by test\nversion=3.0.4\n", encoding="utf-8")
             (home / "current").symlink_to(v30)
             cmd_link = t / "bin" / "utp"
             cmd_link.parent.mkdir()
@@ -111,7 +111,7 @@ class ClackUtpRegressionTests(unittest.TestCase):
             self.assertFalse((home / "previous").exists())
             self.assertFalse((home / new_ver).exists())
             state = json.loads((cache / "utp" / "update.json").read_text(encoding="utf-8"))
-            self.assertEqual(state["skip"], "3.0.3")
+            self.assertEqual(state["skip"], "3.0.4")
 
     def test_handoff_new_slot_end_to_end_and_failure_cleanup(self):
         events = []
@@ -203,6 +203,113 @@ class ClackUtpRegressionTests(unittest.TestCase):
             if r.returncode != 0:
                 self.assertIn("incomplete hook delivery", r.stderr)
 
+
+    def test_message_requires_recipient_identity_and_supports_to_id(self):
+        received = []
+
+        def handle(req):
+            received.append(req)
+            return {"ok": True, "recorded": True, "receiptId": req.get("receiptId", "r")}
+
+        srv = MockSocketServer(handle)
+        try:
+            env = {"UTP_SOCKET": str(srv.path), "ULTRATERM_SLOT": "1"}
+            bad = run_utp(["message", "--to", "2", "hello"], env)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("--expected-id", bad.stderr)
+            self.assertEqual(len(received), 0)
+
+            target_uuid = "11111111-2222-4333-8444-555555555555"
+            ok1 = run_utp(["message", "--to-id", target_uuid, "hello by id"], env)
+            self.assertEqual(ok1.returncode, 0, ok1.stderr)
+            self.assertEqual(received[-1]["toId"], target_uuid)
+            self.assertNotIn("to", received[-1])
+
+            ok2 = run_utp(["message", "--to", target_uuid, "hello uuid in --to"], env)
+            self.assertEqual(ok2.returncode, 0, ok2.stderr)
+            self.assertEqual(received[-1]["toId"], target_uuid)
+            self.assertNotIn("to", received[-1])
+        finally:
+            srv.close()
+
+    def test_live_tmux_pane_identity_wins_over_stale_from_and_supports_slots_above_8(self):
+        received = []
+
+        def handle(req):
+            received.append(req)
+            return {"ok": True, "recorded": True, "receiptId": req.get("receiptId", "r")}
+
+        srv = MockSocketServer(handle)
+        try:
+            with tempfile.TemporaryDirectory(prefix="utp-tmux-") as tmp:
+                fake_tmux = Path(tmp) / "fake-tmux"
+                sender_uuid = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+                target_uuid = "11111111-2222-4333-8444-555555555555"
+                fake_tmux.write_text(
+                    f"#!/bin/sh\nprintf 'ultraterm-matrix-12\\t{sender_uuid}\\n'\n",
+                    encoding="utf-8",
+                )
+                os.chmod(fake_tmux, 0o700)
+                env = {
+                    "UTP_SOCKET": str(srv.path),
+                    "TMUX_PANE": "%99",
+                    "TMUX_BIN": str(fake_tmux),
+                    "ULTRATERM_SLOT": "6",
+                }
+                r = run_utp(["message", "--from", "6", "--to-id", target_uuid, "after renumber"], env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("now slot 12", r.stderr)
+                self.assertEqual(received[-1]["from"], 12)
+                self.assertEqual(received[-1]["fromId"], sender_uuid)
+                self.assertEqual(received[-1]["toId"], target_uuid)
+
+                bad = run_utp(
+                    ["message", "--from-id", "ffffffff-ffff-4fff-8fff-ffffffffffff", "--to-id", target_uuid, "spoof"],
+                    env,
+                )
+                self.assertNotEqual(bad.returncode, 0)
+                self.assertIn("does not match this pane", bad.stderr)
+        finally:
+            srv.close()
+
+
+    def test_mixed_to_and_to_id_always_pins_expected_id_and_rejects_conflict(self):
+        received = []
+        srv = MockSocketServer(lambda req: (received.append(req) or {"ok": True, "recorded": True, "receiptId": req.get("receiptId", "r")}))
+        try:
+            env = {"UTP_SOCKET": str(srv.path), "ULTRATERM_SLOT": "1"}
+            tid = "11111111-2222-4333-8444-555555555555"
+            ok = run_utp(["message", "--to", "2", "--to-id", tid, "hi"], env)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertEqual(received[-1]["to"], 2)
+            self.assertEqual(received[-1]["toId"], tid)
+            self.assertEqual(received[-1]["expectedId"], tid)
+            bad = run_utp(["message", "--to-id", tid, "--expected-id", "99999999-2222-4333-8444-555555555555", "hi"], env)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("disagrees", bad.stderr)
+            bad2 = run_utp(["message", "--to", tid, "--to-id", "99999999-2222-4333-8444-555555555555", "hi"], env)
+            self.assertNotEqual(bad2.returncode, 0)
+            self.assertIn("conflicting recipient UUIDs", bad2.stderr)
+        finally:
+            srv.close()
+
+    def test_switch_profile_explicit_target_slot_is_not_overridden_by_live_pane(self):
+        received = []
+        def handle(req):
+            received.append(req)
+            return {"ok": True, "would": {"id": "id-2"}}
+        srv = MockSocketServer(handle)
+        try:
+            with tempfile.TemporaryDirectory(prefix="utp-sp-") as tmp:
+                fake_tmux = Path(tmp) / "fake-tmux"
+                fake_tmux.write_text("#!/bin/sh\nprintf 'ultraterm-matrix-1\\tid-1\\n'\n", encoding="utf-8")
+                os.chmod(fake_tmux, 0o700)
+                env = {"UTP_SOCKET": str(srv.path), "TMUX_PANE": "%1", "TMUX_BIN": str(fake_tmux)}
+                r = run_utp(["switch-profile", "fast", "--slot", "2"], env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(received[-1]["slot"], 2)
+        finally:
+            srv.close()
 
 if __name__ == "__main__":
     unittest.main()

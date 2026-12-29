@@ -4,7 +4,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const CLIENT_VERSION: &str = "3.0.3";
+pub const CLIENT_VERSION: &str = "3.0.4";
 pub const MAX_REQUEST_BYTES: usize = 65536;
 pub const MAX_REPLY_BYTES: usize = 1024 * 1024;
 pub const MAX_REPORT_ITEMS: usize = 24;
@@ -335,13 +335,43 @@ pub fn file_exists_any(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok()
 }
 
-pub fn dynamic_tmux_slot() -> Option<i64> {
+pub fn is_uuid_like(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 36 {
+        return false;
+    }
+    for (idx, ch) in b.iter().enumerate() {
+        if idx == 8 || idx == 13 || idx == 18 || idx == 23 {
+            if *ch != b'-' {
+                return false;
+            }
+        } else if !ch.is_ascii_hexdigit() {
+            return false;
+        }
+    }
+    true
+}
+
+pub fn dynamic_tmux_identity() -> Option<(i64, String)> {
     let pane = std::env::var("TMUX_PANE").ok()?;
     if pane.is_empty() {
         return None;
     }
-    let mut child = std::process::Command::new("tmux")
-        .args(["display-message", "-p", "-t", &pane, "#{session_name}"])
+    let tmux_bin = std::env::var("TMUX_BIN")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "tmux".to_string());
+    let mut cmd = std::process::Command::new(&tmux_bin);
+    let tmux_env_missing = std::env::var("TMUX").ok().map(|v| v.is_empty()).unwrap_or(true);
+    if tmux_env_missing {
+        if let Ok(sock) = std::env::var("ULTRATERM_TMUX_SOCKET") {
+            if !sock.is_empty() {
+                cmd.args(["-S", &sock]);
+            }
+        }
+    }
+    let mut child = cmd
+        .args(["display-message", "-p", "-t", &pane, "#{session_name}\t#{@ultraterm-session-id}"])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -373,23 +403,38 @@ pub fn dynamic_tmux_slot() -> Option<i64> {
         use std::io::Read;
         let _ = out_pipe.read_to_string(&mut stdout_buf);
     }
-    let name = stdout_buf;
-    let trimmed = name.trim();
-    let suffix = trimmed.strip_prefix("ultraterm-matrix-")?;
-    if suffix.len() == 1 {
-        let ch = suffix.as_bytes()[0];
-        if ch >= b'1' && ch <= b'8' {
-            return Some((ch - b'0') as i64);
-        }
+    let line = stdout_buf.trim_end_matches(|c| c == '\n' || c == '\r');
+    let mut parts = line.splitn(2, '\t');
+    let name = parts.next()?.trim();
+    let session_id = parts.next().unwrap_or("").trim().to_string();
+    let suffix = name.strip_prefix("ultraterm-matrix-")?;
+    if suffix.is_empty() || suffix.starts_with('0') || !suffix.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
     }
-    None
+    let slot = suffix.parse::<i64>().ok()?;
+    if !(1..=32).contains(&slot) {
+        return None;
+    }
+    Some((slot, session_id))
+}
+
+pub fn dynamic_tmux_slot() -> Option<i64> {
+    dynamic_tmux_identity().map(|(slot, _)| slot)
 }
 
 pub fn caller_slot(explicit: Option<i64>, command: &str) -> i64 {
-    if let Some(s) = explicit {
-        return s;
+    if let Some((live, _)) = dynamic_tmux_identity() {
+        if let Some(s) = explicit {
+            if s != live {
+                eprintln!(
+                    "utp {}: --from {} is stale (this pane is now slot {}); using live slot {}",
+                    command, s, live, live
+                );
+            }
+        }
+        return live;
     }
-    if let Some(s) = dynamic_tmux_slot() {
+    if let Some(s) = explicit {
         return s;
     }
     if let Ok(pane) = std::env::var("TMUX_PANE") {
@@ -411,6 +456,52 @@ pub fn caller_slot(explicit: Option<i64>, command: &str) -> i64 {
         ));
     }
     slot
+}
+
+pub fn caller_identity(
+    explicit_slot: Option<i64>,
+    explicit_id: Option<&str>,
+    command: &str,
+) -> (i64, Option<String>) {
+    if let Some((live_slot, live_id)) = dynamic_tmux_identity() {
+        if let Some(s) = explicit_slot {
+            if s != live_slot {
+                eprintln!(
+                    "utp {}: --from {} is stale (this pane is now slot {}); using live slot {}",
+                    command, s, live_slot, live_slot
+                );
+            }
+        }
+        if !live_id.is_empty() {
+            if let Some(eid) = explicit_id {
+                if !eid.is_empty() && eid != live_id {
+                    die(&format!(
+                        "utp {}: --from-id {} does not match this pane's terminalId {}",
+                        command, eid, live_id
+                    ));
+                }
+            }
+            return (live_slot, Some(live_id));
+        }
+        return (
+            live_slot,
+            explicit_id.filter(|v| !v.is_empty()).map(|v| v.to_string()),
+        );
+    }
+    let slot = caller_slot(explicit_slot, command);
+    (
+        slot,
+        explicit_id.filter(|v| !v.is_empty()).map(|v| v.to_string()),
+    )
+}
+
+/// Resolve an explicit target slot (e.g. `switch-profile --slot N`), falling back
+/// to the live pane slot only when no explicit target was supplied.
+pub fn target_slot(explicit: Option<i64>, command: &str) -> i64 {
+    if let Some(s) = explicit {
+        return s;
+    }
+    caller_slot(None, command)
 }
 
 pub fn optional_caller_slot() -> Option<i64> {

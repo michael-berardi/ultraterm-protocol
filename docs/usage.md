@@ -10,14 +10,14 @@ The normative contract is [`protocols/v2.md`](../protocols/v2.md). [`protocols/v
 
 | Client command | Behavior |
 |---|---|
-| `utp version` / `utp --version` | Print `3.0.3` / `utp 3.0.3`. |
+| `utp version` / `utp --version` | Print `3.0.4` / `utp 3.0.4`. |
 | `utp diagnose` | Read-only JSON diagnostics: release/wire versions, connection counts and bounded aggregate health counters; no terminal contents or private paths. |
 | `utp update [--check\|--skip\|--auto on\|off\|status\|--checks on\|off\|status\|--rollback]` | Local client update: verified replacement (SHA-256, plus Developer ID signature on macOS) with one rollback; never uses the socket. See [Updates](updates.md). |
 | `utp list` | Read-only attached slot/session inventory. |
 | `utp inspect --slot N` | Read-only bounded PTY history as plain terminal text; `--no-uc` is a deprecated no-op. |
 | `utp send --slot N TEXT` | Explicit low-level PTY input. |
 | `utp refit [--slot N]` | Ask the UltraTerm window to re-measure and redraw one terminal, or every attached terminal when `--slot` is omitted; repairs a blank or mis-sized pane. Output only: nothing is written to the session. |
-| `utp message --to N TEXT` | Durable inbox submission with receipt; `--notice-only` selects an ephemeral banner. A refused send prints a receipt ID only when the server holds that receipt. |
+| `utp message --to-id ID TEXT` (or `--to N --expected-id ID TEXT`) | Durable inbox submission pinned to an immutable terminal UUID so slot closes/renumbering cannot misroute messages; `--notice-only` selects an ephemeral banner. A refused send prints a receipt ID only when the server holds that receipt. |
 | `utp receipt RECEIPT_ID [--wait SECONDS] [--until recorded\|read\|acknowledged]` | Read a receipt: recorded in the recipient conversation, read by the recipient model (`modelRead`, `readAt`), acknowledged by its response. `--wait` blocks up to 120 s for the `--until` state and exits nonzero on timeout, stating the current state and why. |
 | `utp open --harness H --profile P` | Dry-run the lowest-free-slot assignment; confirmation attaches its pane. |
 | `utp close --slot N` | Dry-run an exact slot removal; confirmation requires the printed session ID. |

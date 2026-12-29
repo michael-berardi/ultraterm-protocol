@@ -103,15 +103,15 @@ class ClackUtpTests(unittest.TestCase):
     def test_version_and_help(self):
         r = run_utp(["--version"])
         self.assertEqual(r.returncode, 0)
-        self.assertEqual(r.stdout.strip(), "utp 3.0.3")
+        self.assertEqual(r.stdout.strip(), "utp 3.0.4")
 
         r2 = run_utp(["version"])
         self.assertEqual(r2.returncode, 0)
-        self.assertEqual(r2.stdout.strip(), "3.0.3")
+        self.assertEqual(r2.stdout.strip(), "3.0.4")
 
         rh = run_utp(["--help"])
         self.assertEqual(rh.returncode, 0)
-        self.assertIn("UltraTerm Protocol CLI (3.0.3)", rh.stdout)
+        self.assertIn("UltraTerm Protocol CLI (3.0.4)", rh.stdout)
 
     def test_savings_deprecated(self):
         r = run_utp(["savings"])
@@ -212,7 +212,7 @@ class ClackUtpTests(unittest.TestCase):
             self.assertEqual(rm.returncode, 0)
             self.assertIn("manager slot 1 registered for worker slot 2", rm.stdout)
 
-            msg = run_utp(["message", "--to", "2", "hello"], env)
+            msg = run_utp(["message", "--to", "2", "--expected-id", "id-2", "hello"], env)
             self.assertEqual(msg.returncode, 0)
             self.assertIn("receiptId=", msg.stderr)
             self.assertTrue(json.loads(msg.stdout)["recorded"])
@@ -299,7 +299,7 @@ class ClackUtpTests(unittest.TestCase):
 
         srv2 = MockSocketServer(refuse_no_receipt)
         try:
-            r = run_utp(["message", "--from", "1", "--to", "2", "hi"], {"UTP_SOCKET": str(srv2.path)})
+            r = run_utp(["message", "--from", "1", "--to", "2", "--expected-id", "id-2", "hi"], {"UTP_SOCKET": str(srv2.path)})
             self.assertNotEqual(r.returncode, 0)
             self.assertNotIn("receiptId=", r.stderr)
             self.assertIn("nothing was queued", r.stderr)
@@ -395,7 +395,7 @@ class ClackUtpTests(unittest.TestCase):
 
             chk = run_utp(["update", "--check"], env, bin_path=target)
             self.assertEqual(chk.returncode, 10, chk.stderr)
-            self.assertIn("3.0.3 → 3.1.0", chk.stdout)
+            self.assertIn("3.0.4 → 3.1.0", chk.stdout)
 
             # Tampered archive must be refused
             saved_bytes = arch_path.read_bytes()
@@ -403,7 +403,7 @@ class ClackUtpTests(unittest.TestCase):
             bad = run_utp(["update"], env, bin_path=target)
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("checksum mismatch", bad.stderr)
-            self.assertEqual(run_utp(["--version"], env, bin_path=target).stdout.strip(), "utp 3.0.3")
+            self.assertEqual(run_utp(["--version"], env, bin_path=target).stdout.strip(), "utp 3.0.4")
 
             # Restore valid archive and install
             arch_path.write_bytes(saved_bytes)
@@ -412,10 +412,10 @@ class ClackUtpTests(unittest.TestCase):
             self.assertTrue(Path(str(target) + ".previous").is_file())
             self.assertEqual(subprocess.run([str(target), "--version"], capture_output=True, text=True).stdout.strip(), "utp 3.1.0")
 
-            # Rollback from original binary restores 3.0.3 and skips 3.0.3
+            # Rollback from original binary restores 3.0.4 and skips 3.0.4
             rb = run_utp(["update", "--rollback"], env, bin_path=BIN)
             self.assertEqual(rb.returncode, 0, rb.stderr)
-            self.assertEqual(run_utp(["--version"], env, bin_path=target).stdout.strip(), "utp 3.0.3")
+            self.assertEqual(run_utp(["--version"], env, bin_path=target).stdout.strip(), "utp 3.0.4")
 
             # Auto on/off/checks state management
             self.assertEqual(run_utp(["update", "--auto", "on"], env, bin_path=target).returncode, 0)

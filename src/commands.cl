@@ -9,8 +9,8 @@ use serde_json::{Map, Value, json};
 
 use crate::transport::{call, call_timeout, call_with_receipt, print_error};
 use crate::util::{
-    caller_slot, current_uid, die, has_control_chars, is_printable_line, is_visibility_id,
-    new_uuid_v4, optional_caller_slot, real_path,
+    caller_identity, caller_slot, current_uid, die, has_control_chars, is_printable_line,
+    is_visibility_id, new_uuid_v4, optional_caller_slot, real_path, target_slot,
 };
 
 pub fn cmd_diagnose() {
@@ -194,7 +194,7 @@ pub fn cmd_switch_profile(
     expected_id: Option<&str>,
     confirm: bool,
 ) {
-    let slot = caller_slot(slot_opt, "switch-profile");
+    let slot = target_slot(slot_opt, "switch-profile");
     if confirm && expected_id.map(|s| s.is_empty()).unwrap_or(true) {
         die("utp switch-profile: --confirm requires --expected-id from a fresh dry run");
     }
@@ -395,23 +395,44 @@ pub fn cmd_task_done(
 
 pub fn cmd_message(
     from_slot: Option<i64>,
-    to_slot: i64,
+    from_id: Option<&str>,
+    to_slot: Option<i64>,
+    to_id: Option<&str>,
     text: &str,
     notice_only: bool,
     expected_id: Option<&str>,
     receipt_id: Option<&str>,
 ) {
-    let from = caller_slot(from_slot, "message");
+    let clean_to_id = to_id.filter(|v| !v.is_empty());
+    let clean_expected_id = expected_id.filter(|v| !v.is_empty());
+    if clean_to_id.is_none() && to_slot.is_none() {
+        die("utp message: --to-id ID (or --to N --expected-id ID) is required");
+    }
+    if let (Some(tid), Some(eid)) = (clean_to_id, clean_expected_id) {
+        if tid != eid {
+            die("utp message: --expected-id disagrees with --to-id");
+        }
+    }
+    if !notice_only && clean_to_id.is_none() && clean_expected_id.is_none() {
+        die("utp message: --to N requires --expected-id ID, or pass --to-id ID directly (slot numbers shift when terminals close; use `utp list` or the sender id=... from incoming messages)");
+    }
+    let (from, resolved_from_id) = caller_identity(from_slot, from_id, "message");
     let mut obj = Map::new();
     obj.insert("cmd".to_string(), json!("message"));
     obj.insert("from".to_string(), json!(from));
-    obj.insert("to".to_string(), json!(to_slot));
+    if let Some(fid) = resolved_from_id {
+        obj.insert("fromId".to_string(), json!(fid));
+    }
+    if let Some(t) = to_slot {
+        obj.insert("to".to_string(), json!(t));
+    }
+    if let Some(tid) = clean_to_id {
+        obj.insert("toId".to_string(), json!(tid));
+    }
     obj.insert("text".to_string(), json!(text));
     obj.insert("noticeOnly".to_string(), json!(notice_only));
-    if let Some(eid) = expected_id {
-        if !eid.is_empty() {
-            obj.insert("expectedId".to_string(), json!(eid));
-        }
+    if let Some(eid) = clean_expected_id.or_else(|| if to_slot.is_some() { clean_to_id } else { None }) {
+        obj.insert("expectedId".to_string(), json!(eid));
     }
     if notice_only {
         let resp = call(&Value::Object(obj));

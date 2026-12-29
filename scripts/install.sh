@@ -7,7 +7,7 @@
 #
 # Layout: $UTP_HOME/<version>/utp, $UTP_HOME/current -> <version>, $UTP_BIN_DIR/utp -> current/utp.
 # Environment: UTP_HOME (default ~/.local/share/utp), UTP_BIN_DIR (default ~/.local/bin),
-# UTP_VERSION (default: latest, e.g. 3.0.3), UTP_RELEASE_BASE (download base override, used by tests).
+# UTP_VERSION (default: latest, e.g. 3.0.4), UTP_RELEASE_BASE (download base override, used by tests).
 set -eu
 
 REPO="https://github.com/michael-berardi/ultraterm-protocol"

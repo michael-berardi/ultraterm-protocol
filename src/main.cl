@@ -6,7 +6,7 @@ mod update;
 mod util;
 
 use args::{reject_inline, split_flag_value, take_i64, take_value};
-use util::{CLIENT_VERSION, die, die_code};
+use util::{CLIENT_VERSION, die, die_code, is_uuid_like, is_valid_i64};
 
 fn print_help() {
     println!(
@@ -21,7 +21,7 @@ Usage:
                                         # read-only PTY history; --no-uc is a deprecated no-op
   utp send --slot 2 \"ls -la\"            # target PTY input + Enter
   utp refit [--slot N]                  # refit and redraw one terminal, or all; output only
-  utp message --from 1 --to 2 \"tests are green\"
+  utp message --to-id ID \"tests are green\"   (or --to N --expected-id ID)
                                         # native durable inbox; unsupported hosts fail, no PTY input
   utp receipt ID [--wait S] [--until recorded|read|acknowledged]
   utp open --harness HARNESS --profile NAME [--title s] [--confirm]
@@ -322,7 +322,9 @@ fn dispatch(args: &[String]) {
         }
         "message" => {
             let mut from_slot: Option<i64> = None;
+            let mut from_id: Option<String> = None;
             let mut to_slot: Option<i64> = None;
+            let mut to_id: Option<String> = None;
             let mut notice_only = false;
             let mut receipt_id: Option<String> = None;
             let mut expected_id: Option<String> = None;
@@ -339,11 +341,35 @@ fn dispatch(args: &[String]) {
                     let (flag, inline) = split_flag_value(&rest[i]);
                     match flag {
                         "-h" | "--help" => {
-                            println!("usage: utp message [--from N] --to N [--notice-only] [--receipt-id ID] [--expected-id ID] TEXT");
+                            println!("usage: utp message (--to-id ID | --to N --expected-id ID) [--from N] [--from-id ID] [--notice-only] [--receipt-id ID] TEXT");
                             return;
                         }
                         "--from" => from_slot = Some(take_i64(rest, &mut i, inline, "--from")),
-                        "--to" => to_slot = Some(take_i64(rest, &mut i, inline, "--to")),
+                        "--from-id" => from_id = Some(take_value(rest, &mut i, inline, "--from-id")),
+                        "--to-id" => {
+                            let val = take_value(rest, &mut i, inline, "--to-id");
+                            if let Some(prev) = &to_id {
+                                if prev != val.trim() {
+                                    die("utp message: conflicting recipient UUIDs in --to / --to-id");
+                                }
+                            }
+                            to_id = Some(val.trim().to_string());
+                        }
+                        "--to" => {
+                            let val = take_value(rest, &mut i, inline, "--to");
+                            if let Some(n) = is_valid_i64(&val) {
+                                to_slot = Some(n);
+                            } else if is_uuid_like(val.trim()) {
+                                if let Some(prev) = &to_id {
+                                    if prev != val.trim() {
+                                        die("utp message: conflicting recipient UUIDs in --to / --to-id");
+                                    }
+                                }
+                                to_id = Some(val.trim().to_string());
+                            } else {
+                                die(&format!("utp message: --to must be a terminal UUID or slot number (got {})", val));
+                            }
+                        }
                         "--notice-only" => { reject_inline(inline, "--notice-only"); notice_only = true; }
                         "--receipt-id" => receipt_id = Some(take_value(rest, &mut i, inline, "--receipt-id")),
                         "--expected-id" => expected_id = Some(take_value(rest, &mut i, inline, "--expected-id")),
@@ -363,11 +389,15 @@ fn dispatch(args: &[String]) {
                 }
                 i += 1;
             }
-            let Some(to) = to_slot else { die("utp message: --to is required"); };
+            if to_id.is_none() && to_slot.is_none() {
+                die("utp message: --to-id ID (or --to N --expected-id ID) is required");
+            }
             let Some(msg) = text else { die("utp message: text argument required"); };
             commands::cmd_message(
                 from_slot,
-                to,
+                from_id.as_deref(),
+                to_slot,
+                to_id.as_deref(),
                 &msg,
                 notice_only,
                 expected_id.as_deref(),
