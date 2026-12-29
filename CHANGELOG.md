@@ -2,6 +2,10 @@
 
 All notable changes are documented here. This project follows Keep a Changelog and Semantic Versioning.
 
+## 3.0.5 — 2026-12-29
+
+- Rebuilt and verified with Clack 0.10.12. No protocol or CLI behavior changes.
+
 ## 3.0.4 — 2026-12-29
 
 - **Prevent message misrouting across slot closes/renumbering**:
