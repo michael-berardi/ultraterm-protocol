@@ -10,7 +10,7 @@ The normative contract is [`protocols/v2.md`](../protocols/v2.md). [`protocols/v
 
 | Client command | Behavior |
 |---|---|
-| `utp version` / `utp --version` | Print `3.0.5` / `utp 3.0.5`. |
+| `utp version` / `utp --version` | Print `3.0.6` / `utp 3.0.6`. |
 | `utp diagnose` | Read-only JSON diagnostics: release/wire versions, connection counts and bounded aggregate health counters; no terminal contents or private paths. |
 | `utp update [--check\|--skip\|--auto on\|off\|status\|--checks on\|off\|status\|--rollback]` | Local client update: verified replacement (SHA-256, plus Developer ID signature on macOS) with one rollback; never uses the socket. See [Updates](updates.md). |
 | `utp list` | Read-only attached slot/session inventory. |

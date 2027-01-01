@@ -1,4 +1,4 @@
-"""Privacy contract tests for UTP v3.0.5."""
+"""Privacy contract tests for UTP v3.0.6."""
 
 import re
 import unittest
