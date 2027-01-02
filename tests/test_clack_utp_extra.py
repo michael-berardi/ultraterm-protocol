@@ -1,4 +1,4 @@
-"""Additional pre-release regression tests for Clack UTP v3.0.6."""
+"""Additional pre-release regression tests for Clack UTP v3.0.7."""
 
 import hashlib
 import json
@@ -63,12 +63,12 @@ class ClackUtpRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="utp-inst-") as tmp:
             t = Path(tmp)
             home = t / "utp-home"
-            v30 = home / "3.0.6"
+            v30 = home / "3.0.7"
             v30.mkdir(parents=True)
             bin30 = v30 / "utp"
             shutil.copy2(BIN, bin30)
             os.chmod(bin30, 0o755)
-            (v30 / ".utp-installed").write_text("installed by test\nversion=3.0.6\n", encoding="utf-8")
+            (v30 / ".utp-installed").write_text("installed by test\nversion=3.0.7\n", encoding="utf-8")
             (home / "current").symlink_to(v30)
             cmd_link = t / "bin" / "utp"
             cmd_link.parent.mkdir()
@@ -111,7 +111,7 @@ class ClackUtpRegressionTests(unittest.TestCase):
             self.assertFalse((home / "previous").exists())
             self.assertFalse((home / new_ver).exists())
             state = json.loads((cache / "utp" / "update.json").read_text(encoding="utf-8"))
-            self.assertEqual(state["skip"], "3.0.6")
+            self.assertEqual(state["skip"], "3.0.7")
 
     def test_handoff_new_slot_end_to_end_and_failure_cleanup(self):
         events = []
