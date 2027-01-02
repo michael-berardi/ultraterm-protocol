@@ -870,6 +870,24 @@ fn test_report_filters() {
     assert!(hooks::has_protected_value("api_key = abc"));
     assert!(hooks::has_protected_value("-----BEGIN OPENSSH PRIVATE KEY-----"));
     assert!(!hooks::has_protected_value("Updated sign-in button spacing"));
+    // Every shape of token, one character short of it, and inside a longer word.
+    let run = |n: usize| "a1B2c".repeat(n / 5);
+    let shapes = [
+        (format!("gh{}_", "p"), 20usize, String::new()),
+        (format!("github_{}_", "pat"), 20, String::new()),
+        (format!("s{}-", "k"), 20, String::new()),
+        (format!("xo{}-", "xb"), 10, String::new()),
+        (format!("{}:", "123456"), 30, String::new()),
+        (format!("ey{}", "J"), 10, format!(".{}.", run(10))),
+    ];
+    for (head, n, tail) in shapes.iter() {
+        assert!(hooks::has_protected_value(&format!("use {}{}{} now", head, run(*n), tail)));
+        assert!(!hooks::has_protected_value(&format!("use {}{} now", head, &run(*n)[1..])));
+        assert!(!hooks::has_protected_value(&format!("usex{}{}{} now", head, run(*n), tail)));
+    }
+    let aws = format!("AK{}{}", "IA", "A1B2".repeat(4));
+    assert!(hooks::has_protected_value(&aws));
+    assert!(!hooks::has_protected_value(&format!("{}x", aws)));
 }
 
 #[test]

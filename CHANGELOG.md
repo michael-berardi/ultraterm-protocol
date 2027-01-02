@@ -2,6 +2,10 @@
 
 All notable changes are documented here. This project follows Keep a Changelog and Semantic Versioning.
 
+## 3.0.8 — 2027-01-02
+
+- Rebuilt and verified with Clack 0.12.0. The protected-value filter is split into smaller functions, which its verifier needs, and has tests for every token shape. No protocol or CLI behavior changes.
+
 ## 3.0.7 — 2027-01-02
 
 - Rebuilt and verified with Clack 0.11.0. No protocol or CLI behavior changes.

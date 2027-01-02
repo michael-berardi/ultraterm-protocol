@@ -4,7 +4,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const CLIENT_VERSION: &str = "3.0.7";
+pub const CLIENT_VERSION: &str = "3.0.8";
 pub const MAX_REQUEST_BYTES: usize = 65536;
 pub const MAX_REPLY_BYTES: usize = 1024 * 1024;
 pub const MAX_REPORT_ITEMS: usize = 24;

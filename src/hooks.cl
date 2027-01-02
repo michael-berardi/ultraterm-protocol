@@ -159,6 +159,10 @@ fn count_run(b: &[u8], start: usize, pred: &dyn Fn(u8) -> bool) -> usize {
 }
 
 pub fn has_protected_value(text: &str) -> bool {
+    has_private_key_block(text) || has_token_shape(text) || has_key_assignment(text)
+}
+
+fn has_private_key_block(text: &str) -> bool {
     if text.contains("-----BEGIN ") && text.contains("PRIVATE KEY-----") {
         let b = text.as_bytes();
         let mut idx = 0usize;
@@ -174,91 +178,108 @@ pub fn has_protected_value(text: &str) -> bool {
         }
     }
 
+    false
+}
+
+fn has_token_shape(text: &str) -> bool {
     let b = text.as_bytes();
     for i in 0..b.len() {
         let wb = i == 0 || !is_word_byte(b[i - 1]);
-        if wb {
-            // gh[pousr]_[A-Za-z0-9]{20,}
-            if i + 4 < b.len()
-                && b[i] == b'g'
-                && b[i + 1] == b'h'
-                && (b[i + 2] == b'p'
-                    || b[i + 2] == b'o'
-                    || b[i + 2] == b'u'
-                    || b[i + 2] == b's'
-                    || b[i + 2] == b'r')
-                && b[i + 3] == b'_'
+        if wb && (is_prefixed_key(b, i) || is_id_token(b, i)) {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_prefixed_key(b: &[u8], i: usize) -> bool {
+    // gh[pousr]_[A-Za-z0-9]{20,}
+    if i + 4 < b.len()
+        && b[i] == b'g'
+        && b[i + 1] == b'h'
+        && (b[i + 2] == b'p'
+            || b[i + 2] == b'o'
+            || b[i + 2] == b'u'
+            || b[i + 2] == b's'
+            || b[i + 2] == b'r')
+        && b[i + 3] == b'_'
+    {
+        if count_run(b, i + 4, &|c| c.is_ascii_alphanumeric()) >= 20 {
+            return true;
+        }
+    }
+    // github_pat_\w{20,}
+    if i + 11 < b.len() && &b[i..i + 11] == b"github_pat_" {
+        if count_run(b, i + 11, &is_word_byte) >= 20 {
+            return true;
+        }
+    }
+    // sk-[A-Za-z0-9_-]{20,}
+    if i + 3 < b.len() && &b[i..i + 3] == b"sk-" {
+        if count_run(b, i + 3, &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') >= 20
+        {
+            return true;
+        }
+    }
+    // xox[abeprs]-[A-Za-z0-9-]{10,}
+    if i + 5 < b.len()
+        && b[i] == b'x'
+        && b[i + 1] == b'o'
+        && b[i + 2] == b'x'
+        && matches!(b[i + 3], b'a' | b'b' | b'e' | b'p' | b'r' | b's')
+        && b[i + 4] == b'-'
+    {
+        if count_run(b, i + 5, &|c| c.is_ascii_alphanumeric() || c == b'-') >= 10 {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_id_token(b: &[u8], i: usize) -> bool {
+    // AKIA[0-9A-Z]{16}
+    if i + 20 <= b.len() && &b[i..i + 4] == b"AKIA" {
+        let run = count_run(b, i + 4, &|c| c.is_ascii_digit() || c.is_ascii_uppercase());
+        if run >= 16 && (i + 20 == b.len() || !is_word_byte(b[i + 20])) {
+            return true;
+        }
+    }
+    // \d{6,}:[A-Za-z0-9_-]{30,}
+    if b[i].is_ascii_digit() {
+        let dlen = count_run(b, i, &|c| c.is_ascii_digit());
+        if dlen >= 6 && i + dlen + 1 < b.len() && b[i + dlen] == b':' {
+            if count_run(
+                b,
+                i + dlen + 1,
+                &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-',
+            ) >= 30
             {
-                if count_run(b, i + 4, &|c| c.is_ascii_alphanumeric()) >= 20 {
-                    return true;
-                }
+                return true;
             }
-            // github_pat_\w{20,}
-            if i + 11 < b.len() && &b[i..i + 11] == b"github_pat_" {
-                if count_run(b, i + 11, &is_word_byte) >= 20 {
-                    return true;
-                }
-            }
-            // sk-[A-Za-z0-9_-]{20,}
-            if i + 3 < b.len() && &b[i..i + 3] == b"sk-" {
-                if count_run(b, i + 3, &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') >= 20
-                {
-                    return true;
-                }
-            }
-            // xox[abeprs]-[A-Za-z0-9-]{10,}
-            if i + 5 < b.len()
-                && b[i] == b'x'
-                && b[i + 1] == b'o'
-                && b[i + 2] == b'x'
-                && matches!(b[i + 3], b'a' | b'b' | b'e' | b'p' | b'r' | b's')
-                && b[i + 4] == b'-'
-            {
-                if count_run(b, i + 5, &|c| c.is_ascii_alphanumeric() || c == b'-') >= 10 {
-                    return true;
-                }
-            }
-            // AKIA[0-9A-Z]{16}
-            if i + 20 <= b.len() && &b[i..i + 4] == b"AKIA" {
-                let run = count_run(b, i + 4, &|c| c.is_ascii_digit() || c.is_ascii_uppercase());
-                if run >= 16 && (i + 20 == b.len() || !is_word_byte(b[i + 20])) {
-                    return true;
-                }
-            }
-            // \d{6,}:[A-Za-z0-9_-]{30,}
-            if b[i].is_ascii_digit() {
-                let dlen = count_run(b, i, &|c| c.is_ascii_digit());
-                if dlen >= 6 && i + dlen + 1 < b.len() && b[i + dlen] == b':' {
-                    if count_run(
-                        b,
-                        i + dlen + 1,
-                        &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-',
-                    ) >= 30
-                    {
-                        return true;
-                    }
-                }
-            }
-            // eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.
-            if i + 3 < b.len() && &b[i..i + 3] == b"eyJ" {
-                let p1 = count_run(b, i + 3, &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-');
-                let dot1 = i + 3 + p1;
-                if p1 >= 10 && dot1 < b.len() && b[dot1] == b'.' {
-                    let p2 = count_run(
-                        b,
-                        dot1 + 1,
-                        &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-',
-                    );
-                    let dot2 = dot1 + 1 + p2;
-                    if p2 >= 10 && dot2 < b.len() && b[dot2] == b'.' {
-                        return true;
-                    }
-                }
+        }
+    }
+    // eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.
+    if i + 3 < b.len() && &b[i..i + 3] == b"eyJ" {
+        let p1 = count_run(b, i + 3, &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-');
+        let dot1 = i + 3 + p1;
+        if p1 >= 10 && dot1 < b.len() && b[dot1] == b'.' {
+            let p2 = count_run(
+                b,
+                dot1 + 1,
+                &|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-',
+            );
+            let dot2 = dot1 + 1 + p2;
+            if p2 >= 10 && dot2 < b.len() && b[dot2] == b'.' {
+                return true;
             }
         }
     }
 
-    // (?i:\b(?:password|passwd|secret|token|api[_-]?key)\s*=\s*\S)
+    false
+}
+
+// (?i:\b(?:password|passwd|secret|token|api[_-]?key)\s*=\s*\S)
+fn has_key_assignment(text: &str) -> bool {
     let lower = text.to_lowercase();
     let lb = lower.as_bytes();
     let keys = ["password", "passwd", "secret", "token", "api_key", "api-key", "apikey"];
